@@ -127,11 +127,6 @@ class ConversationRepository:
             )
         return stmt.correlate_except(Order, customer, credential, OrderProduct).exists()
 
-    async def find_order_ids(self, *, credential_ids: list[UUID], external_ids: list[str]) -> list[UUID]:
-        """A marketplace number can repeat across credentials, so it resolves to every matching order."""
-        stmt = select(Order.id).where(Order.external_id.in_(external_ids), Order.credential_id.in_(credential_ids))
-        return list(await self._db.scalars(stmt))
-
     @staticmethod
     def _ordering(order_by: ConversationOrder | None, status: ConversationState | None) -> list[ColumnElement]:
         """None keeps the legacy order: oldest customer message first under status=needs_response, else newest."""

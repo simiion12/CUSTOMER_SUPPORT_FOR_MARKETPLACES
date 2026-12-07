@@ -34,6 +34,7 @@ configure_logging(env=settings.environment)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     async with AsyncExitStack() as stack:
+        stack.push_async_callback(RedisManager().aclose)
         app.state.arq_redis = await create_arq_redis()
         stack.push_async_callback(app.state.arq_redis.aclose)
         app.state.publisher = EventPublisher(app.state.arq_redis)
