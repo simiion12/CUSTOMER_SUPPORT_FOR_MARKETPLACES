@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from uuid import UUID
 
 import structlog
@@ -23,6 +23,7 @@ from src.services.messaging.due import DueFinder
 from src.services.messaging.params import TemplateMessageBuilder, button_url
 from src.services.messaging.repository import MessageRepository
 from src.services.messaging.schemas import ChatwootMessageIn, DueItem, MessageOptionOut, OrderMessageIn, TemplateMessage
+from src.services.messaging.states import DISPATCH_STATES
 
 logger = structlog.get_logger()
 
@@ -30,7 +31,6 @@ logger = structlog.get_logger()
 class MessagingService:
     SEND_WINDOW_START_HOUR_UTC = 6
     SEND_WINDOW_END_HOUR_UTC = 18
-    IN_FLIGHT = timedelta(minutes=10)
 
     def __init__(self, session: AsyncSession, *, clients: ChatwootClients) -> None:
         self._session = session
@@ -110,10 +110,7 @@ class MessagingService:
         dispatch = await self._messages.find_dispatch(dispatch_id, credential_ids=credential_ids)
         if dispatch is None:
             raise NotFoundError("dispatch not found")
-        if dispatch.status == MessageStatus.PENDING and dispatch.updated_at > _utc_naive() - self.IN_FLIGHT:
-            raise AlreadySentError
-        if dispatch.status in (MessageStatus.SENT, MessageStatus.PENDING):
-            await self._reconcile(dispatch)
+        await DISPATCH_STATES[dispatch.status].before_resend(dispatch, self._reconcile)
         await self.send_message(
             credential_ids=credential_ids,
             caller_id=caller_id,
@@ -325,7 +322,7 @@ class MessagingService:
                     "attempts": TemplateDispatch.attempts + 1,
                     "updated_at": datetime.now(UTC).replace(tzinfo=None),
                 },
-                where=TemplateDispatch.status == MessageStatus.FAILED,
+                where=TemplateDispatch.status.in_([s for s, state in DISPATCH_STATES.items() if state.claimable]),
             )
             .returning(TemplateDispatch)
         )
@@ -357,10 +354,6 @@ class MessagingService:
 def _is_rejected(exc: BaseException) -> bool:
     """Only a permanent 4xx proves Chatwoot refused the message; a slow 422 may still have sent it."""
     return isinstance(exc, PermanentChatwootApiError)
-
-
-def _utc_naive() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def _error_detail(exc: BaseException) -> str:

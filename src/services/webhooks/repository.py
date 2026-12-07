@@ -4,7 +4,6 @@ from sqlalchemy import RowMapping, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.enums import MessageStatus
 from src.events.chatwoot import ChatwootWebhookEvent
 from src.events.conversations import WindowClosingEvent
 from src.events.dispatches import DispatchRetryEvent
@@ -13,6 +12,7 @@ from src.models import Conversation, Credential, Customer, TemplateDispatch
 from src.services.conversations.repository import ConversationRepository
 from src.services.messaging.repository import MessageRepository
 from src.services.messaging.schemas import ChatwootMessageIn
+from src.services.messaging.states import DISPATCH_STATES
 
 
 class WebhookRepository:
@@ -89,10 +89,10 @@ class WebhookRepository:
         status = event.delivery_status
         if status is None:
             return None
-        previous = {MessageStatus.FAILED: MessageStatus.SENT, MessageStatus.SENT: MessageStatus.FAILED}[status]
+        previous = [s for s, state in DISPATCH_STATES.items() if state.after_verdict(status) is not None]
         result = await self._db.execute(
             update(TemplateDispatch)
-            .where(TemplateDispatch.chatwoot_message_id == event.id, TemplateDispatch.status == previous)
+            .where(TemplateDispatch.chatwoot_message_id == event.id, TemplateDispatch.status.in_(previous))
             .values(status=status, last_error=event.external_error)
             .returning(TemplateDispatch.id, TemplateDispatch.attempts)
         )
