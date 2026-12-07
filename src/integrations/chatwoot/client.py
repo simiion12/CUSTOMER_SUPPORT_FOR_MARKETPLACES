@@ -1,23 +1,16 @@
 import asyncio
 import time
-from typing import Any, NamedTuple, Self
+from typing import Any, Self
 
 import httpx
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
 from src.core.encryption import decrypt
 from src.core.enums import MessageDirection
 from src.core.exceptions import PermanentChatwootApiError, RetryableChatwootApiError
-from src.integrations.chatwoot.schemas import ChatwootConversation, TemplateParams
+from src.integrations.chatwoot.api import ChatwootApi
+from src.integrations.chatwoot.schemas import ChatwootConversation, OutboundAttachment, TemplateParams
 from src.models import ChatwootAccount
-
-
-class OutboundAttachment(NamedTuple):
-    filename: str
-    content: bytes
-    content_type: str
 
 
 def _parse_retry_after(value: str | None) -> int | None:
@@ -76,16 +69,10 @@ class _RateGate:
             self._last = time.monotonic()
 
 
-type ChatwootClients = dict[int, ChatwootApiClient]
+type ChatwootClients = dict[int, ChatwootApi]
 
 
-async def load_clients(session: AsyncSession) -> ChatwootClients:
-    """Built once at startup; an account added later needs a restart."""
-    accounts = (await session.execute(select(ChatwootAccount))).scalars().all()
-    return {account.id: ChatwootApiClient.from_account(account) for account in accounts}
-
-
-class ChatwootApiClient:
+class ChatwootApiClient(ChatwootApi):
     QUERY_TIMEOUT_ATTEMPTS = 3
     QUERY_TIMEOUT_RETRY_AFTER = 60
 

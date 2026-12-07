@@ -11,7 +11,8 @@ from src.core.exceptions import (
 )
 from src.core.redis import RedisManager
 from src.core.search import Search, SearchPage
-from src.integrations.chatwoot.client import ChatwootClients, OutboundAttachment
+from src.integrations.chatwoot.client import ChatwootClients
+from src.integrations.chatwoot.schemas import OutboundAttachment
 from src.models import SERVICE_WINDOW, Conversation, Message
 from src.services.conversations.repository import ConversationRepository
 from src.services.conversations.schemas import (

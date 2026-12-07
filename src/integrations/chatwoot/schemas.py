@@ -1,4 +1,12 @@
+from typing import NamedTuple
+
 from pydantic import BaseModel
+
+
+class OutboundAttachment(NamedTuple):
+    filename: str
+    content: bytes
+    content_type: str
 
 
 class TemplateHeader(BaseModel):

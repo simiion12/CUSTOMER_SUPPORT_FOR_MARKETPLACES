@@ -16,7 +16,7 @@ from src.auth.cognito import CallerId, SupportCredentialIds, SupportWriteCredent
 from src.core.dependencies import get_conversation_service
 from src.core.enums import ConversationOrder, ConversationState, SearchRefKind
 from src.core.search import Search, SearchPage, SearchQuery, SearchRefs
-from src.integrations.chatwoot.client import OutboundAttachment
+from src.integrations.chatwoot.schemas import OutboundAttachment
 from src.models import Conversation, Message
 from src.services.conversations.schemas import (
     ConversationCountsOut,

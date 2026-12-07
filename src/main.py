@@ -10,9 +10,8 @@ from src.core.logging import LoggingContextMiddleware, configure_logging
 from src.core.monitoring import init_better_stack
 from src.core.redis import RedisManager, create_arq_redis
 from src.events.event_publisher import EventPublisher
-from src.integrations.cdn.client import CdnClient
-from src.integrations.chatwoot.client import load_clients
-from src.integrations.sellup.client import CachedMainApiClient, MainApiClient
+from src.integrations.factory import INTEGRATIONS
+from src.integrations.sellup.client import CachedMainApiClient
 from src.services.calls.router import router as calls_router
 from src.services.clicks.router import router as clicks_router
 from src.services.confirmations.router import router as confirmations_router
@@ -38,14 +37,12 @@ async def lifespan(app: FastAPI):
         app.state.arq_redis = await create_arq_redis()
         stack.push_async_callback(app.state.arq_redis.aclose)
         app.state.publisher = EventPublisher(app.state.arq_redis)
+        integrations = INTEGRATIONS[settings.integrations]()
+        stack.push_async_callback(integrations.aclose)
         async with async_session() as session:
-            app.state.chatwoot = await load_clients(session)
-        for client in app.state.chatwoot.values():
-            stack.push_async_callback(client.aclose)
-        main_api = MainApiClient.from_settings()
-        stack.push_async_callback(main_api.aclose)
-        app.state.main_api = CachedMainApiClient(main_api, RedisManager())
-        app.state.cdn = CdnClient.from_settings()
+            app.state.chatwoot = await integrations.create_chatwoot(session)
+        app.state.main_api = CachedMainApiClient(integrations.create_main_api(), RedisManager())
+        app.state.cdn = integrations.create_storage()
         yield
 
 

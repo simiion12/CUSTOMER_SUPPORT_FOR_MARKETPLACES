@@ -4,6 +4,8 @@ from functools import lru_cache
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from src.core.enums import IntegrationMode
+
 
 class ChatwootSettings(BaseSettings):
     base_url: str
@@ -66,6 +68,7 @@ class Settings(BaseSettings):
     frontend_url: str
     main_api_url: str
     better_stack_dsn: str | None = None
+    integrations: IntegrationMode = IntegrationMode.LIVE
 
     chatwoot: ChatwootSettings = Field(default_factory=ChatwootSettings)
     aws: AwsSettings = Field(default_factory=AwsSettings)

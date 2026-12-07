@@ -181,3 +181,8 @@ class MetricOperator(StrEnum):
 class SortOrder(StrEnum):
     ASC = "asc"
     DESC = "desc"
+
+
+class IntegrationMode(StrEnum):
+    LIVE = "live"
+    FAKE = "fake"
