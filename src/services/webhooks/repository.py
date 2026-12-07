@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import RowMapping, func, or_, select, update
+from sqlalchemy import RowMapping, case, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -89,11 +89,15 @@ class WebhookRepository:
         status = event.delivery_status
         if status is None:
             return None
-        previous = [s for s, state in DISPATCH_STATES.items() if state.after_verdict(status) is not None]
+        transitions = {
+            current.value: following.value
+            for current, state in DISPATCH_STATES.items()
+            if (following := state.after_verdict(status)) is not None
+        }
         result = await self._db.execute(
             update(TemplateDispatch)
-            .where(TemplateDispatch.chatwoot_message_id == event.id, TemplateDispatch.status.in_(previous))
-            .values(status=status, last_error=event.external_error)
+            .where(TemplateDispatch.chatwoot_message_id == event.id, TemplateDispatch.status.in_(transitions))
+            .values(status=case(transitions, value=TemplateDispatch.status), last_error=event.external_error)
             .returning(TemplateDispatch.id, TemplateDispatch.attempts)
         )
         return result.mappings().one_or_none()
