@@ -5,9 +5,12 @@ from uuid import uuid4
 import boto3
 
 from src.core.config import settings
+from src.core.storage import FileStorage
 
 
-class CdnClient:
+class CdnClient(FileStorage):
+    """boto3 is synchronous and AWS-shaped, so this turns S3 and CloudFront calls into the async FileStorage."""
+
     def __init__(
         self,
         *,

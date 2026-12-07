@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query, Response, UploadFile, status
 from src.auth.cognito import SupportManageCredentialIds
 from src.core.dependencies import get_cdn, get_message_rule_service
 from src.core.search import SearchPage, SearchQuery
-from src.integrations.cdn.client import CdnClient
+from src.core.storage import FileStorage
 from src.models import MessageRule
 from src.services.message_rules.header import MAX_HEADER_BYTES
 from src.services.message_rules.schemas import (
@@ -84,7 +84,7 @@ async def replace_rule_header(
     image: UploadFile,
     credential_ids: SupportManageCredentialIds,
     service: MessageRuleService = Depends(get_message_rule_service),
-    cdn: CdnClient = Depends(get_cdn),
+    cdn: FileStorage = Depends(get_cdn),
 ) -> MessageRule:
     data = await image.read(MAX_HEADER_BYTES + 1)
     return await service.set_header(credential_ids=credential_ids, rule_id=rule_id, data=data, cdn=cdn)

@@ -5,8 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.database import async_session
 from src.core.redis import RedisManager
+from src.core.storage import FileStorage
 from src.events.event_publisher import EventPublisher
-from src.integrations.cdn.client import CdnClient
 from src.integrations.chatwoot.client import ChatwootClients
 from src.integrations.sellup.client import MainApiClient
 from src.services.calls.service import CallService
@@ -39,7 +39,7 @@ def get_chatwoot(request: Request) -> ChatwootClients:
     return request.app.state.chatwoot
 
 
-def get_cdn(request: Request) -> CdnClient:
+def get_cdn(request: Request) -> FileStorage:
     return request.app.state.cdn
 
 
@@ -66,7 +66,7 @@ def get_message_rule_service(db: AsyncSession = Depends(get_db)) -> MessageRuleS
     return MessageRuleService(db)
 
 
-def get_manual_service(db: AsyncSession = Depends(get_db), cdn: CdnClient = Depends(get_cdn)) -> ManualService:
+def get_manual_service(db: AsyncSession = Depends(get_db), cdn: FileStorage = Depends(get_cdn)) -> ManualService:
     return ManualService(db, cdn=cdn)
 
 

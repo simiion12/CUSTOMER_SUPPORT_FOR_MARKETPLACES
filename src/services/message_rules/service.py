@@ -9,7 +9,7 @@ from src.auth.access import get_credential_id
 from src.core.confined import run_confined
 from src.core.exceptions import ConflictError, NotFoundError
 from src.core.search import Search, SearchPage
-from src.integrations.cdn.client import CdnClient
+from src.core.storage import FileStorage
 from src.models import MessageRule, MessageRuleProduct, MessageTemplate, Product
 from src.services.message_rules.header import encode_header
 from src.services.message_rules.repository import MessageRuleRepository
@@ -81,7 +81,7 @@ class MessageRuleService:
         return rule
 
     async def set_header(
-        self, *, credential_ids: list[UUID], rule_id: UUID, data: bytes, cdn: CdnClient
+        self, *, credential_ids: list[UUID], rule_id: UUID, data: bytes, cdn: FileStorage
     ) -> MessageRule:
         """The key is the hash of the stored bytes, so the link of an image already sent keeps showing that image."""
         rule = await self.get(credential_ids=credential_ids, rule_id=rule_id)

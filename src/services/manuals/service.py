@@ -8,7 +8,7 @@ from src.core.confined import run_confined
 from src.core.enums import ManualKind
 from src.core.exceptions import ConflictError, NotFoundError
 from src.core.search import Search, SearchPage
-from src.integrations.cdn.client import CdnClient
+from src.core.storage import FileStorage
 from src.models import Product
 from src.services.manuals.pdf import sanitize_manual
 from src.services.manuals.repository import ManualRepository
@@ -18,7 +18,7 @@ logger = structlog.get_logger()
 
 
 class ManualService:
-    def __init__(self, session: AsyncSession, *, cdn: CdnClient) -> None:
+    def __init__(self, session: AsyncSession, *, cdn: FileStorage) -> None:
         self._session = session
         self._repo = ManualRepository(session)
         self._cdn = cdn
