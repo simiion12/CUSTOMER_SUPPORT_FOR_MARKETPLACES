@@ -12,7 +12,7 @@ from src.auth.access import SupportAccess
 from src.core.config import settings
 from src.core.dependencies import get_db, get_main_api
 from src.core.enums import Permission
-from src.core.redis import RedisManager, get_redis_manager
+from src.core.redis import RedisManager
 from src.core.timezones import reporting_timezone
 from src.integrations.sellup.client import MainApiClient
 from src.integrations.sellup.schemas import MainCredentials
@@ -91,7 +91,7 @@ async def support_access(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     user_id: UUID = Depends(current_user_id),
     main_api: MainApiClient = Depends(get_main_api),
-    redis: RedisManager = Depends(get_redis_manager),
+    redis: RedisManager = Depends(RedisManager),
     db: AsyncSession = Depends(get_db),
     organization_id: UUID | None = Query(None),
     group_id: UUID | None = Query(None),

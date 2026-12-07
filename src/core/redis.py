@@ -1,4 +1,5 @@
 import json
+from typing import Self
 from uuid import UUID
 
 from arq.connections import ArqRedis
@@ -6,14 +7,14 @@ from redis.asyncio import Redis
 
 from src.core.config import settings
 
-redis_client: Redis = Redis.from_url(settings.redis_url, decode_responses=True)
-
 
 async def create_arq_redis() -> ArqRedis:
     return await ArqRedis.from_url(settings.redis_url)
 
 
 class RedisManager:
+    """Single instance per process so every request and job shares one Redis connection pool."""
+
     OUTBOUND_SEND_TTL = 600
     OUTBOUND_SEND_PREFIX = "outbound:send:"
     MAIN_CREDENTIALS_TTL = 30
@@ -22,8 +23,17 @@ class RedisManager:
     ORDER_ANSWER_TTL = 30 * 24 * 3600
     ORDER_ANSWER_PREFIX = "oc:"
 
-    def __init__(self, redis: Redis) -> None:
-        self._redis = redis
+    _instance: RedisManager | None = None
+    _redis: Redis
+
+    def __new__(cls) -> Self:
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+            cls._instance._redis = Redis.from_url(settings.redis_url, decode_responses=True)
+        return cls._instance
+
+    async def aclose(self) -> None:
+        await self._redis.aclose()
 
     async def claim_outbound_send(self, idempotency_key: str) -> bool:
         claimed = await self._redis.set(
@@ -63,7 +73,3 @@ class RedisManager:
 
     async def store_order_answer(self, dispatch_id: int, answer: str) -> None:
         await self._redis.set(f"{self.ORDER_ANSWER_PREFIX}{dispatch_id}", answer, ex=self.ORDER_ANSWER_TTL)
-
-
-def get_redis_manager() -> RedisManager:
-    return RedisManager(redis_client)

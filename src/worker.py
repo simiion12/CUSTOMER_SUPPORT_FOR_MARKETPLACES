@@ -8,7 +8,7 @@ from src.core.config import settings
 from src.core.database import async_session
 from src.core.logging import configure_logging
 from src.core.monitoring import init_better_stack
-from src.core.redis import redis_client
+from src.core.redis import RedisManager
 from src.events.event_publisher import EventPublisher
 from src.events.registry import BATCH_QUEUE
 from src.integrations.chatwoot.client import load_clients
@@ -22,7 +22,7 @@ logger = structlog.get_logger()
 
 async def on_startup(ctx: dict[str, Any]) -> None:
     stack = ctx["stack"] = AsyncExitStack()
-    stack.push_async_callback(redis_client.aclose)
+    stack.push_async_callback(RedisManager().aclose)
     ctx["session_factory"] = async_session
     ctx["max_tries"] = BatchWorkerSettings.max_tries
     async with async_session() as session:

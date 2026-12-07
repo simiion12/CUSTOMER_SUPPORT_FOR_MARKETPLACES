@@ -4,7 +4,7 @@ from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.database import async_session
-from src.core.redis import RedisManager, get_redis_manager
+from src.core.redis import RedisManager
 from src.events.event_publisher import EventPublisher
 from src.integrations.cdn.client import CdnClient
 from src.integrations.chatwoot.client import ChatwootClients
@@ -46,13 +46,13 @@ def get_cdn(request: Request) -> CdnClient:
 def get_conversation_service(
     db: AsyncSession = Depends(get_db),
     chatwoot: ChatwootClients = Depends(get_chatwoot),
-    redis: RedisManager = Depends(get_redis_manager),
+    redis: RedisManager = Depends(RedisManager),
 ) -> ConversationService:
     return ConversationService(db, clients=chatwoot, redis=redis)
 
 
 def get_click_service(
-    redis: RedisManager = Depends(get_redis_manager),
+    redis: RedisManager = Depends(RedisManager),
     publisher: EventPublisher = Depends(get_publisher),
 ) -> ClickService:
     return ClickService(redis, publisher)

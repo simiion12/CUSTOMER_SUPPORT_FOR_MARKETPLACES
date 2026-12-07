@@ -4,7 +4,7 @@ from typing import Any
 
 from pydantic import TypeAdapter
 
-from src.core.redis import get_redis_manager
+from src.core.redis import RedisManager
 from src.events.base import Event
 from src.events.dispatches import DispatchRetryEvent
 from src.events.orders import OrderCreatedEvent
@@ -90,5 +90,5 @@ async def process_click_event(ctx: dict[str, Any], *, event: Event) -> None:
         dead_letter_on_failure(ctx, type(event).__name__, event.model_dump(mode="json")),
         ctx["session_factory"]() as session,
     ):
-        await clicks_dispatch(event, session, get_redis_manager(), ctx["main_api"])
+        await clicks_dispatch(event, session, RedisManager(), ctx["main_api"])
         await session.commit()
