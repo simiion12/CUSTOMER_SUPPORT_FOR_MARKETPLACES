@@ -1,3 +1,4 @@
+from abc import abstractmethod
 from typing import Any, Protocol
 
 from src.core.enums import MessageDirection
@@ -9,8 +10,10 @@ class ChatwootApi(Protocol):
 
     webhook_secret: str
 
+    @abstractmethod
     async def find_or_create_contact(self, *, phone: str, name: str, inbox_id: int) -> int: ...
 
+    @abstractmethod
     async def create_conversation(
         self,
         *,
@@ -19,8 +22,10 @@ class ChatwootApi(Protocol):
         inbox_id: int,
     ) -> ChatwootConversation: ...
 
+    @abstractmethod
     async def list_messages(self, conversation_id: int) -> list[dict[str, Any]]: ...
 
+    @abstractmethod
     async def create_message(
         self,
         *,

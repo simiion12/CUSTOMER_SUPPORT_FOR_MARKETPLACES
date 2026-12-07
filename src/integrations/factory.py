@@ -1,3 +1,4 @@
+from abc import abstractmethod
 from contextlib import AsyncExitStack
 from typing import Protocol
 
@@ -20,12 +21,16 @@ from src.models import ChatwootAccount, Conversation, Message, MessageAttachment
 class Integrations(Protocol):
     """The API and the worker build their outside clients here, so both always get one consistent family."""
 
+    @abstractmethod
     async def create_chatwoot(self, session: AsyncSession) -> ChatwootClients: ...
 
+    @abstractmethod
     def create_main_api(self) -> MainApi: ...
 
+    @abstractmethod
     def create_storage(self) -> FileStorage: ...
 
+    @abstractmethod
     async def aclose(self) -> None: ...
 
 
@@ -64,14 +69,17 @@ class FakeIntegrations(Integrations):
     async def create_chatwoot(self, session: AsyncSession) -> ChatwootClients:
         """Fake ids continue above every Chatwoot id already stored, whichever process, run or mode wrote it."""
         stored_max = select(
-            func.greatest(
-                select(func.max(Message.chatwoot_id)).scalar_subquery(),
-                select(func.max(MessageAttachment.chatwoot_attachment_id)).scalar_subquery(),
-                select(func.max(Conversation.chatwoot_id)).scalar_subquery(),
-                select(func.max(Conversation.chatwoot_contact_id)).scalar_subquery(),
+            func.coalesce(
+                func.greatest(
+                    select(func.max(Message.chatwoot_id)).scalar_subquery(),
+                    select(func.max(MessageAttachment.chatwoot_attachment_id)).scalar_subquery(),
+                    select(func.max(Conversation.chatwoot_id)).scalar_subquery(),
+                    select(func.max(Conversation.chatwoot_contact_id)).scalar_subquery(),
+                ),
+                0,
             )
         )
-        await self._redis.zadd(FakeChatwootClient.ID_KEY, {"next": await session.scalar(stored_max) or 0}, gt=True)
+        await self._redis.zadd(FakeChatwootClient.ID_KEY, {"next": await session.scalar(stored_max)}, gt=True)
         accounts = (await session.execute(select(ChatwootAccount))).scalars().all()
         return {
             account.id: FakeChatwootClient(

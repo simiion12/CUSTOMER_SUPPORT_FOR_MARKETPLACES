@@ -1,3 +1,4 @@
+from abc import abstractmethod
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
@@ -14,8 +15,10 @@ class DispatchState(Protocol):
 
     claimable: bool
 
+    @abstractmethod
     async def before_resend(self, dispatch: TemplateDispatch, reconcile: Reconcile) -> None: ...
 
+    @abstractmethod
     def after_verdict(self, verdict: MessageStatus) -> MessageStatus | None: ...
 
 

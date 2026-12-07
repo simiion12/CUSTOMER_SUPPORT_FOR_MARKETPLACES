@@ -1,3 +1,4 @@
+from abc import abstractmethod
 from typing import Any, Protocol
 
 from pydantic import TypeAdapter
@@ -23,6 +24,7 @@ class Command(Protocol):
     name: str
     payload: dict[str, Any]
 
+    @abstractmethod
     async def execute(self, session: AsyncSession) -> None: ...
 
 
