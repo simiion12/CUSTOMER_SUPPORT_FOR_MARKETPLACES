@@ -1,3 +1,4 @@
+import hashlib
 from typing import Self
 from uuid import UUID
 
@@ -5,6 +6,8 @@ import httpx
 
 from src.core.config import settings
 from src.core.exceptions import MainApiRejectedError, MainApiSignatureError, MainApiUnavailableError
+from src.core.redis import RedisManager
+from src.integrations.sellup.api import MainApi
 from src.integrations.sellup.auth import AgentServiceAuth
 from src.integrations.sellup.schemas import (
     ExpenseCreateRequest,
@@ -13,7 +16,7 @@ from src.integrations.sellup.schemas import (
 )
 
 
-class MainApiClient:
+class MainApiClient(MainApi):
     """START_SELL_BACK owns grants, so this service asks it on every request instead of mirroring them."""
 
     def __init__(self, *, base_url: str, timeout: float = 10.0) -> None:
@@ -27,16 +30,9 @@ class MainApiClient:
         await self._client.aclose()
 
     async def fetch_credentials(
-        self,
-        *,
-        token: str,
-        organization_id: UUID | None,
-        group_id: UUID | None,
-        client: str | None,
-        accounts: list[str] | None,
+        self, *, token: str, organization_id: UUID | None, group_id: UUID | None
     ) -> MainCredentials:
-        """The web scopes by id and MCP by name; SellUp owns the names, so it resolves them."""
-        scope = {"organization_id": organization_id, "group_id": group_id, "client": client, "accounts": accounts}
+        scope = {"organization_id": organization_id, "group_id": group_id}
         response = await self._request(
             "GET",
             "/me/credentials",
@@ -47,12 +43,6 @@ class MainApiClient:
             raise MainApiRejectedError(response.json()["detail"], status_code=response.status_code)
         response.raise_for_status()
         return MainCredentials.model_validate(response.json())
-
-    async def fetch_colleagues(self, *, token: str) -> dict[UUID, str]:
-        """User names live only in SellUp; someone who lost access is absent, so readers look up with .get."""
-        response = await self._request("GET", "/me/colleagues", headers={"Authorization": f"Bearer {token}"})
-        response.raise_for_status()
-        return {UUID(row["user_id"]): row["name"] for row in response.json()}
 
     async def create_expense(self, *, token: str, request: ExpenseCreateRequest) -> int:
         response = await self._request(
@@ -106,3 +96,31 @@ class MainApiClient:
         if response.is_client_error:
             raise MainApiRejectedError(response.json()["detail"], status_code=response.status_code)
         response.raise_for_status()
+
+
+class CachedMainApiClient(MainApi):
+    """Every authenticated request needs the caller's grants, so repeats are answered from Redis, not SellUp."""
+
+    def __init__(self, main_api: MainApi, redis: RedisManager) -> None:
+        self._main_api = main_api
+        self._redis = redis
+
+    async def fetch_credentials(
+        self, *, token: str, organization_id: UUID | None, group_id: UUID | None
+    ) -> MainCredentials:
+        token_digest = hashlib.sha256(token.encode()).hexdigest()
+        cached = await self._redis.find_main_credentials(token_digest, organization_id, group_id)
+        if cached is not None:
+            return MainCredentials.model_validate(cached)
+        body = await self._main_api.fetch_credentials(token=token, organization_id=organization_id, group_id=group_id)
+        await self._redis.store_main_credentials(token_digest, organization_id, group_id, body.model_dump(mode="json"))
+        return body
+
+    async def create_expense(self, *, token: str, request: ExpenseCreateRequest) -> int:
+        return await self._main_api.create_expense(token=token, request=request)
+
+    async def delete_expense_by_source(self, *, token: str, source_key: str) -> None:
+        await self._main_api.delete_expense_by_source(token=token, source_key=source_key)
+
+    async def send_order_answer(self, request: OrderConfirmationRequest) -> None:
+        await self._main_api.send_order_answer(request)

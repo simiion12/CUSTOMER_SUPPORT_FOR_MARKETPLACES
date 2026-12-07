@@ -6,13 +6,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.redis import RedisManager
 from src.events.clicks import LinkClickedEvent, OrderAnsweredEvent
-from src.integrations.sellup.client import MainApiClient
+from src.integrations.sellup.api import MainApi
 from src.integrations.sellup.schemas import OrderConfirmationRequest
 from src.models import LinkClick, Order, OrderConfirmation, TemplateDispatch
 
 
 class ClickRepository:
-    def __init__(self, session: AsyncSession, redis: RedisManager, main_api: MainApiClient) -> None:
+    def __init__(self, session: AsyncSession, redis: RedisManager, main_api: MainApi) -> None:
         self._db = session
         self._redis = redis
         self._main_api = main_api

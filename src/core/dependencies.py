@@ -8,7 +8,7 @@ from src.core.redis import RedisManager
 from src.core.storage import FileStorage
 from src.events.event_publisher import EventPublisher
 from src.integrations.chatwoot.client import ChatwootClients
-from src.integrations.sellup.client import MainApiClient
+from src.integrations.sellup.api import MainApi
 from src.services.calls.service import CallService
 from src.services.clicks.service import ClickService
 from src.services.confirmations.service import ConfirmationService
@@ -31,7 +31,7 @@ def get_publisher(request: Request) -> EventPublisher:
     return request.app.state.publisher
 
 
-def get_main_api(request: Request) -> MainApiClient:
+def get_main_api(request: Request) -> MainApi:
     return request.app.state.main_api
 
 
@@ -83,7 +83,7 @@ def get_call_service(db: AsyncSession = Depends(get_db)) -> CallService:
 
 
 def get_voucher_service(
-    db: AsyncSession = Depends(get_db), main_api: MainApiClient = Depends(get_main_api)
+    db: AsyncSession = Depends(get_db), main_api: MainApi = Depends(get_main_api)
 ) -> VoucherService:
     return VoucherService(db, main_api=main_api)
 

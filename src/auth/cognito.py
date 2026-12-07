@@ -12,10 +12,8 @@ from src.auth.access import SupportAccess
 from src.core.config import settings
 from src.core.dependencies import get_db, get_main_api
 from src.core.enums import Permission
-from src.core.redis import RedisManager
 from src.core.timezones import reporting_timezone
-from src.integrations.sellup.client import MainApiClient
-from src.integrations.sellup.schemas import MainCredentials
+from src.integrations.sellup.api import MainApi
 from src.services.credentials.repository import CredentialRepository
 
 logger = structlog.get_logger()
@@ -90,26 +88,16 @@ async def bearer_token(credentials: HTTPAuthorizationCredentials = Depends(beare
 async def support_access(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     user_id: UUID = Depends(current_user_id),
-    main_api: MainApiClient = Depends(get_main_api),
-    redis: RedisManager = Depends(RedisManager),
+    main_api: MainApi = Depends(get_main_api),
     db: AsyncSession = Depends(get_db),
     organization_id: UUID | None = Query(None),
     group_id: UUID | None = Query(None),
     credential_ids: list[UUID] | None = Query(None),
 ) -> SupportAccess:
     """Also sets this request's reporting timezone for date output."""
-    cached = await redis.find_main_credentials(user_id, organization_id, group_id)
-    if cached is None:
-        body = await main_api.fetch_credentials(
-            token=credentials.credentials,
-            organization_id=organization_id,
-            group_id=group_id,
-            client=None,
-            accounts=None,
-        )
-        await redis.store_main_credentials(user_id, organization_id, group_id, body.model_dump(mode="json"))
-    else:
-        body = MainCredentials.model_validate(cached)
+    body = await main_api.fetch_credentials(
+        token=credentials.credentials, organization_id=organization_id, group_id=group_id
+    )
     held = await CredentialRepository(db).find_held([credential.id for credential in body.credentials])
     access = SupportAccess.from_main(body, credential_ids, held)
     reporting_timezone.set(access.timezone)

@@ -8,7 +8,7 @@ from src.auth.access import get_credential_id
 from src.core.exceptions import ConflictError, NotFoundError
 from src.core.search import Search, SearchPage
 from src.core.timezones import reporting_timezone
-from src.integrations.sellup.client import MainApiClient
+from src.integrations.sellup.api import MainApi
 from src.integrations.sellup.schemas import ExpenseCreateRequest
 from src.models import Order, VoucherPromise
 from src.services.vouchers.repository import VoucherRepository
@@ -16,7 +16,7 @@ from src.services.vouchers.schemas import IssuedVoucherFilter, VoucherFilter, Vo
 
 
 class VoucherService:
-    def __init__(self, session: AsyncSession, *, main_api: MainApiClient) -> None:
+    def __init__(self, session: AsyncSession, *, main_api: MainApi) -> None:
         self._session = session
         self._main_api = main_api
         self._repo = VoucherRepository(session)

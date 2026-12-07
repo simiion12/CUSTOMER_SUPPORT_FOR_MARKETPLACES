@@ -8,11 +8,11 @@ from src.core.database import async_session
 from src.core.error_handlers import register_exception_handlers
 from src.core.logging import LoggingContextMiddleware, configure_logging
 from src.core.monitoring import init_better_stack
-from src.core.redis import create_arq_redis
+from src.core.redis import RedisManager, create_arq_redis
 from src.events.event_publisher import EventPublisher
 from src.integrations.cdn.client import CdnClient
 from src.integrations.chatwoot.client import load_clients
-from src.integrations.sellup.client import MainApiClient
+from src.integrations.sellup.client import CachedMainApiClient, MainApiClient
 from src.services.calls.router import router as calls_router
 from src.services.clicks.router import router as clicks_router
 from src.services.confirmations.router import router as confirmations_router
@@ -42,8 +42,9 @@ async def lifespan(app: FastAPI):
             app.state.chatwoot = await load_clients(session)
         for client in app.state.chatwoot.values():
             stack.push_async_callback(client.aclose)
-        app.state.main_api = MainApiClient.from_settings()
-        stack.push_async_callback(app.state.main_api.aclose)
+        main_api = MainApiClient.from_settings()
+        stack.push_async_callback(main_api.aclose)
+        app.state.main_api = CachedMainApiClient(main_api, RedisManager())
         app.state.cdn = CdnClient.from_settings()
         yield
 
