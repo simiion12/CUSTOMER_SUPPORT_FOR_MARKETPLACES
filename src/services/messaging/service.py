@@ -16,14 +16,13 @@ from src.core.exceptions import (
     PermanentChatwootApiError,
 )
 from src.integrations.chatwoot.client import ChatwootClients
-from src.integrations.chatwoot.schemas import TemplateParams
 from src.models import Conversation, Credential, MessageRule, Order, TemplateDispatch
 from src.services.clicks.schemas import ClickToken, OrderToken
 from src.services.message_rules.repository import MessageRuleRepository
 from src.services.messaging.due import DueFinder
-from src.services.messaging.params import button_url, processed_params
+from src.services.messaging.params import TemplateMessageBuilder, button_url
 from src.services.messaging.repository import MessageRepository
-from src.services.messaging.schemas import ChatwootMessageIn, DueItem, MessageOptionOut, OrderMessageIn
+from src.services.messaging.schemas import ChatwootMessageIn, DueItem, MessageOptionOut, OrderMessageIn, TemplateMessage
 
 logger = structlog.get_logger()
 
@@ -95,16 +94,11 @@ class MessagingService:
             item = await finder.find_for_line(order_id, product_id, rule=rule)
             if item is None:
                 continue
-            preview = rule.template.render(
-                order_external_id=item.order_external_id,
-                credential_name=item.credential_name,
-                **processed_params(rule, item).body,
-            )
             options.append(
                 MessageOptionOut(
                     stage=stage,
                     name=rule.name,
-                    preview=preview,
+                    preview=self._compose(rule, item).content,
                     header_url=rule.media_url,
                     outcomes=outcomes,
                     sent_at=sent.get(stage),
@@ -144,12 +138,7 @@ class MessagingService:
                 if item.storefront_url
                 else None,
             )
-            processed = processed_params(rule, item)
-            content = template.render(
-                order_external_id=item.order_external_id,
-                credential_name=item.credential_name,
-                **processed.body,
-            )
+            template_message = self._compose(rule, item)
             api = self._clients[item.chatwoot_account_id]
             contact_id = await self._messages.find_contact_id(
                 item.chatwoot_inbox_id, item.phone
@@ -169,13 +158,8 @@ class MessagingService:
         try:
             message = await api.create_message(
                 conversation_id=conversation.id,
-                content=content,
-                template_params=TemplateParams(
-                    name=template.name,
-                    category=template.category,
-                    language=template.language,
-                    processed_params=processed,
-                ),
+                content=template_message.content,
+                template_params=template_message.params,
             )
         except BaseException as exc:
             status = MessageStatus.FAILED if _is_rejected(exc) else MessageStatus.PENDING
@@ -192,7 +176,7 @@ class MessagingService:
             chatwoot_conversation_id=str(conversation_id),
             conversation_id=local_conv_id,
             chatwoot_message_id=message["id"],
-            button_url=button_url(template, processed),
+            button_url=button_url(template, template_message.params.processed_params),
             header_url=rule.media_url,
         )
         await self._persist_sent_message(message, local_conv_id)
@@ -204,6 +188,17 @@ class MessagingService:
             to=item.phone,
             conv=conversation_id,
         )
+
+    def _compose(self, rule: MessageRule, item: DueItem) -> TemplateMessage:
+        template = rule.template
+        builder = TemplateMessageBuilder(template, item).body(rule.body_params)
+        if rule.media_url:
+            builder.header(rule.media_url)
+        if template.button_param:
+            builder.button(template.button_param)
+            if template.second_button_url:
+                builder.button(template.button_param)
+        return builder.build()
 
     def _can_send_now(self, rule: MessageRule, now: datetime) -> bool:
         within_window = (

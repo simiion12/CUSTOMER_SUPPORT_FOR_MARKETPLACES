@@ -7,6 +7,7 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 from src.core.enums import CallOutcome, MessageDirection, OrderStatus, TemplateStage
 from src.core.timezones import LocalDatetime
+from src.integrations.chatwoot.schemas import TemplateParams
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,12 @@ class DueItem:
     @property
     def wa_id(self) -> str:
         return self.phone.lstrip("+")
+
+
+@dataclass(frozen=True)
+class TemplateMessage:
+    content: str
+    params: TemplateParams
 
 
 class ChatwootAttachmentIn(BaseModel):
