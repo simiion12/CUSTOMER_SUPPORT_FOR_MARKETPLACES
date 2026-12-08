@@ -53,3 +53,17 @@ The first line creates the local configuration, the second builds the image and 
 `.env.example` sets `INTEGRATIONS=fake`: Chatwoot, the main API and file storage are replaced by in-memory stand-ins. `INTEGRATIONS=live` uses the real services configured in `.env`. In both modes the dashboard routes verify tokens against AWS Cognito, so they need a real account.
 
 The web interface is a separate frontend application and is not part of this repository.
+
+## Documentation (report, slides, UML)
+
+`docs/` holds the sources of the course report and presentation, both in Romanian:
+
+- `docs/diagrams/*.puml`: PlantUML class diagrams for the nine patterns, plus architecture, sequence and state diagrams. The rendered PNGs are committed.
+- `docs/report/[0-9]*.md`: the report, one file per chapter. Pandoc joins them in file-name order with the `reference.docx` styles, then `format_report.py` applies the UTM writing rules: title page from `metadata.yaml`, uppercase chapter titles on new pages, table and figure captions, page numbers from the Introduction on, and wide diagrams on landscape annex pages.
+- `docs/presentation/prezentare.js`: the slides, generated with pptxgenjs.
+
+```
+.\docs\build.ps1
+```
+
+Needs Docker, Python, Node.js and Microsoft Word. It renders the diagrams, writes `docs/out/Raport.docx`, uses Word to fill in the table of contents and export `docs/out/Raport.pdf`, then writes `docs/out/Prezentare.pptx`.
