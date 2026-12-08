@@ -1,0 +1,29 @@
+@startuml strategy
+!include _style.iuml
+title Strategy - EventHandler pentru evenimentele Chatwoot
+
+class "dispatch(event, session, publisher)" as Context <<Context>> {
+  HANDLERS : dict[type[Event], EventHandler]
+}
+interface EventHandler <<Strategy>> {
+  + handle(event, repo : WebhookRepository)
+}
+class MessageCreatedHandler <<ConcreteStrategy>> {
+  + handle(event : MessageCreatedEvent, repo)
+}
+class MessageUpdatedHandler <<ConcreteStrategy>> {
+  + handle(event : MessageUpdatedEvent, repo)
+}
+class WindowClosingHandler <<ConcreteStrategy>> {
+  + handle(event : WindowClosingEvent, repo)
+}
+class WebhookRepository
+
+Context o--> "3" EventHandler : HANDLERS[type(event)]
+EventHandler <|.. MessageCreatedHandler
+EventHandler <|.. MessageUpdatedHandler
+EventHandler <|.. WindowClosingHandler
+EventHandler ..> WebhookRepository
+class HandleChatwootEventCommand
+HandleChatwootEventCommand ..> Context : execute()
+@enduml

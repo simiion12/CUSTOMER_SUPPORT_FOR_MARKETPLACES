@@ -1,0 +1,47 @@
+@startuml state
+!include _style.iuml
+title State - DispatchState
+
+class TemplateDispatch <<Context, model>> {
+  + status : MessageStatus
+  + attempts : int
+  + chatwoot_message_id : int | None
+  + updated_at : datetime
+}
+interface DispatchState <<State>> {
+  + claimable : bool
+  + {abstract} before_resend(dispatch, reconcile)
+  + {abstract} after_verdict(verdict) : MessageStatus | None
+}
+class PendingState {
+  IN_FLIGHT = 10 min
+  claimable = False
+}
+class SentState {
+  claimable = False
+}
+class FailedState {
+  claimable = True
+}
+class SkippedState {
+  claimable = False
+}
+DispatchState <|.. PendingState
+DispatchState <|.. SentState
+DispatchState <|.. FailedState
+DispatchState <|.. SkippedState
+
+class "DISPATCH_STATES : dict[MessageStatus, DispatchState]" as Map
+Map o--> "4" DispatchState
+TemplateDispatch ..> Map : status -> stare
+
+class MessagingService {
+  + resend() : before_resend
+  - _claim() : claimable
+}
+class WebhookRepository {
+  + mark_dispatch_delivery() : after_verdict
+}
+MessagingService ..> Map
+WebhookRepository ..> Map
+@enduml

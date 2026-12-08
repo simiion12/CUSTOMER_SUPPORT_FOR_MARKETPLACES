@@ -1,0 +1,42 @@
+@startuml proxy
+!include _style.iuml
+title Proxy - CachedMainApiClient
+
+interface MainApi <<Subject>> {
+  + {abstract} fetch_credentials(token, organization_id, group_id) : MainCredentials
+  + {abstract} create_expense(token, request) : int
+  + {abstract} delete_expense_by_source(token, source_key)
+  + {abstract} send_order_answer(request)
+}
+class MainApiClient <<RealSubject>> {
+  - _client : httpx.AsyncClient
+  + fetch_credentials(...) : MainCredentials
+  + create_expense(...) : int
+  + delete_expense_by_source(...)
+  + send_order_answer(...)
+}
+class CachedMainApiClient <<Proxy>> {
+  - _main_api : MainApi
+  - _redis : RedisManager
+  + fetch_credentials(...) : MainCredentials
+  + create_expense(...) : int
+  + delete_expense_by_source(...)
+  + send_order_answer(...)
+}
+class RedisManager <<Singleton>>
+class "auth/cognito.py\nsupport_access()" as Auth <<Client>>
+class VoucherService <<Client>>
+
+MainApi <|.. MainApiClient
+MainApi <|.. CachedMainApiClient
+CachedMainApiClient o--> MainApi : _main_api
+CachedMainApiClient --> RedisManager : cache 30 s
+Auth ..> MainApi
+VoucherService --> MainApi
+
+note bottom of CachedMainApiClient
+  fetch_credentials: cauta in Redis dupa sha256(token);
+  daca lipseste, cere SellUp si salveaza raspunsul.
+  Celelalte metode sunt delegate direct.
+end note
+@enduml

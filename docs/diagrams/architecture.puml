@@ -1,0 +1,34 @@
+@startuml architecture
+!include _style.iuml
+title Arhitectura sistemului
+left to right direction
+
+actor "Agent suport" as Agent
+actor Client
+node "Frontend (aplicatie separata)" as FE
+cloud "Platforma principala\n(SellUp)" as Main
+cloud "Chatwoot + WhatsApp (Meta)" as CW
+cloud "AWS S3 + CloudFront" as AWS
+cloud "AWS Cognito" as Cognito
+
+package "Docker Compose" {
+  component "API FastAPI\n(backend)" as API
+  component "Worker ARQ\n(arq-batch)" as Worker
+  database "PostgreSQL" as DB
+  queue "Redis\n(coada + cache)" as Redis
+}
+
+Agent --> FE
+FE --> API : REST + JWT
+API --> Cognito : verificare token
+Main --> API : sync comenzi\n(HMAC)
+CW --> API : webhook-uri
+Client --> API : click link
+API --> Redis : publica eveniment
+Worker --> Redis : preia joburi
+Worker --> DB
+API --> DB
+Worker --> CW : mesaje template
+API --> Main : credentiale (proxy cache)
+API --> AWS : manuale PDF
+@enduml

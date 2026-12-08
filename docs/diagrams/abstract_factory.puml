@@ -1,0 +1,51 @@
+@startuml abstract_factory
+!include _style.iuml
+title Abstract Factory - Integrations
+left to right direction
+
+interface Integrations <<AbstractFactory>> {
+  + {abstract} create_chatwoot(session) : ChatwootClients
+  + {abstract} create_main_api() : MainApi
+  + {abstract} create_storage() : FileStorage
+  + {abstract} aclose()
+}
+class LiveIntegrations <<ConcreteFactory>>
+class FakeIntegrations <<ConcreteFactory>>
+Integrations <|.. LiveIntegrations
+Integrations <|.. FakeIntegrations
+
+interface ChatwootApi <<AbstractProduct>>
+interface MainApi <<AbstractProduct>>
+interface FileStorage <<AbstractProduct>>
+
+class ChatwootApiClient
+class MainApiClient
+class CdnClient
+class FakeChatwootClient
+class FakeMainApi
+class FakeFileStorage
+
+ChatwootApi <|.. ChatwootApiClient
+ChatwootApi <|.. FakeChatwootClient
+MainApi <|.. MainApiClient
+MainApi <|.. FakeMainApi
+FileStorage <|.. CdnClient
+FileStorage <|.. FakeFileStorage
+
+LiveIntegrations ..> ChatwootApiClient : <<create>>
+LiveIntegrations ..> MainApiClient : <<create>>
+LiveIntegrations ..> CdnClient : <<create>>
+FakeIntegrations ..> FakeChatwootClient : <<create>>
+FakeIntegrations ..> FakeMainApi : <<create>>
+FakeIntegrations ..> FakeFileStorage : <<create>>
+
+class "main.lifespan() / worker.startup()" as Client <<Client>>
+Client ..> Integrations : INTEGRATIONS[settings.integrations]()
+
+note bottom of Client
+  INTEGRATIONS = {LIVE: LiveIntegrations,
+                  FAKE: FakeIntegrations}
+  Variabila .env INTEGRATIONS=live|fake
+  alege toata familia de clienti.
+end note
+@enduml

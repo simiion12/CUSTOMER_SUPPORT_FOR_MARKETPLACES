@@ -1,0 +1,47 @@
+@startuml command
+!include _style.iuml
+title Command - joburile worker-ului ARQ
+
+interface Command <<Command>> {
+  + name : str
+  + payload : dict
+  + {abstract} execute(session)
+}
+abstract class EventCommand {
+  + __init__(event)
+}
+class HandleChatwootEventCommand
+class HandleOrderEventCommand
+class HandleClickEventCommand
+class RetryDispatchCommand
+class SendTemplateCommand {
+  name = "send_template"
+}
+Command <|.. EventCommand
+Command <|.. SendTemplateCommand
+EventCommand <|-- HandleChatwootEventCommand
+EventCommand <|-- HandleOrderEventCommand
+EventCommand <|-- HandleClickEventCommand
+EventCommand <|-- RetryDispatchCommand
+
+class "run_command(ctx, command)" as Invoker <<Invoker>>
+class "jobs ARQ\n(send_template, process_*_event,\nprocess_dispatch_retry)" as Jobs <<Client>>
+class "dead_letter_on_failure()" as DLQ
+
+Jobs ..> Command : construieste\ncomanda concreta
+Jobs --> Invoker
+Invoker ..> Command : execute(session)\n+ commit
+Invoker ..> DLQ : la esec -> dead_letter_jobs
+
+package "Receivers" {
+  class "webhooks.dispatch()" as R1
+  class "orders_dispatch()" as R2
+  class "clicks_dispatch()" as R3
+  class MessagingService
+}
+HandleChatwootEventCommand ..> R1
+HandleOrderEventCommand ..> R2
+HandleClickEventCommand ..> R3
+RetryDispatchCommand ..> MessagingService : retry()
+SendTemplateCommand ..> MessagingService : send()
+@enduml

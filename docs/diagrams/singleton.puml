@@ -1,0 +1,39 @@
+@startuml singleton
+!include _style.iuml
+title Singleton - RedisManager
+
+class RedisManager <<Singleton>> {
+  - {static} _instance : RedisManager | None
+  - _redis : redis.asyncio.Redis
+  --
+  + __new__() : RedisManager
+  + claim_outbound_send(key) : bool
+  + release_outbound_send(key)
+  + find_main_credentials(digest, org, group) : dict | None
+  + store_main_credentials(digest, org, group, body)
+  + find_order_answer(dispatch_id) : str | None
+  + store_order_answer(dispatch_id, answer)
+  + aclose()
+}
+class Redis <<redis.asyncio>>
+
+RedisManager *-- "1" Redis : un singur pool\nde conexiuni
+
+class "main.lifespan()" as Api
+class "worker.startup()" as Worker
+class "Depends(RedisManager)\n(dependente FastAPI)" as Dep
+class CachedMainApiClient
+class "process_click_event()" as Job
+
+Api ..> RedisManager : RedisManager()
+Worker ..> RedisManager : RedisManager()
+Dep ..> RedisManager : RedisManager()
+CachedMainApiClient ..> RedisManager
+Job ..> RedisManager : RedisManager()
+
+note right of RedisManager
+  __new__ creeaza instanta o singura data;
+  orice apel RedisManager() intoarce
+  acelasi obiect si acelasi pool Redis.
+end note
+@enduml

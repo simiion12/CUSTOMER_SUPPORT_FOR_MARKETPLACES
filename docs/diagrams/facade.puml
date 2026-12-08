@@ -1,0 +1,43 @@
+@startuml facade
+!include _style.iuml
+title Facade - MessagingService
+
+class MessagingService <<Facade>> {
+  + send(item)
+  + send_now(item)
+  + retry(dispatch_id)
+  + send_message(credential_ids, caller_id, order_id, data)
+  + message_options(credential_ids, order_id, product_id)
+  + resend(credential_ids, caller_id, dispatch_id)
+}
+
+package "Subsistem de mesagerie" {
+  class MessageRepository
+  class MessageRuleRepository
+  class DueFinder
+  class TemplateMessageBuilder
+  class "DISPATCH_STATES" as States
+  interface ChatwootApi
+  class ClickToken
+  class OrderToken
+}
+
+MessagingService --> MessageRepository : _messages
+MessagingService --> MessageRuleRepository : _rules
+MessagingService --> ChatwootApi : _clients
+MessagingService ..> DueFinder : <<create>>
+MessagingService ..> TemplateMessageBuilder : <<create>>
+MessagingService ..> ClickToken : <<create>>
+MessagingService ..> OrderToken : <<create>>
+MessagingService ..> States
+
+class "messaging router\n(POST /orders/.../messages)" as Router <<Client>>
+class SendTemplateCommand <<Client>>
+class RetryDispatchCommand <<Client>>
+class "OrderCreatedHandler" as OrderH <<Client>>
+
+Router ..> MessagingService
+SendTemplateCommand ..> MessagingService
+RetryDispatchCommand ..> MessagingService
+OrderH ..> MessagingService
+@enduml

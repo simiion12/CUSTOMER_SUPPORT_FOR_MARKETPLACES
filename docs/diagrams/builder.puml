@@ -1,0 +1,49 @@
+@startuml builder
+!include _style.iuml
+title Builder - TemplateMessageBuilder
+left to right direction
+
+class MessagingService <<Director>> {
+  - _compose(rule, item) : TemplateMessage
+}
+class TemplateMessageBuilder <<Builder>> {
+  - _template : MessageTemplate
+  - _item : DueItem
+  - _params : ProcessedParams
+  --
+  + body(specs : list[str]) : Self
+  + header(media_url : str) : Self
+  + button(spec : str) : Self
+  + build() : TemplateMessage
+}
+class TemplateMessage <<Product>> {
+  + content : str
+  + params : TemplateParams
+}
+class ProcessedParams {
+  + body : dict[str, str]
+  + header : TemplateHeader | None
+  + buttons : list[TemplateButton] | None
+}
+class TemplateParams {
+  + name : str
+  + category : str
+  + language : str
+  + processed_params : ProcessedParams
+}
+class TemplateHeader
+class TemplateButton
+class MessageTemplate <<model>>
+class DueItem <<dataclass>>
+
+MessagingService ..> TemplateMessageBuilder : creeaza si\napeleaza pasii
+TemplateMessageBuilder --> MessageTemplate
+TemplateMessageBuilder --> DueItem
+TemplateMessageBuilder --> ProcessedParams : _params
+TemplateMessageBuilder ..> TemplateMessage : <<create>>
+TemplateMessage *-- TemplateParams
+TemplateParams *-- ProcessedParams
+ProcessedParams o-- "0..1" TemplateHeader
+ProcessedParams o-- "0..*" TemplateButton
+
+@enduml

@@ -1,0 +1,43 @@
+@startuml adapter
+!include _style.iuml
+title Adapter - CdnClient (boto3 -> FileStorage)
+
+class ManualService <<Client>> {
+  - _cdn : FileStorage
+  + publish / delete manual (PDF)
+}
+interface FileStorage <<Target>> {
+  + {abstract} put(key, data, content_type, cache_control) : str
+  + {abstract} delete(key)
+  + {abstract} invalidate(*keys)
+}
+class CdnClient <<Adapter>> {
+  - _s3 : boto3 S3 client
+  - _cloudfront : boto3 CloudFront client
+  - _bucket : str
+  - _base_url : str
+  - _distribution_id : str
+  + {static} from_settings() : CdnClient
+  + put(...) : str
+  + delete(key)
+  + invalidate(*keys)
+}
+class "S3 client (boto3)" as S3 <<Adaptee>> {
+  + put_object(Bucket, Key, Body, ContentType, CacheControl)
+  + delete_object(Bucket, Key)
+}
+class "CloudFront client (boto3)" as CF <<Adaptee>> {
+  + create_invalidation(DistributionId, InvalidationBatch)
+}
+
+ManualService --> FileStorage
+FileStorage <|.. CdnClient
+CdnClient --> S3
+CdnClient --> CF
+
+note right of CdnClient
+  apel sincron boto3 -> asyncio.to_thread(...)
+  put() intoarce URL-ul public CDN
+  invalidate() construieste InvalidationBatch
+end note
+@enduml

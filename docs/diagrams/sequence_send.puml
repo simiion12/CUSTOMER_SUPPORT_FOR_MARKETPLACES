@@ -1,0 +1,29 @@
+@startuml sequence_send
+!include _style.iuml
+title Secventa - mesaj automat dupa o comanda
+
+participant "Platforma principala" as Main
+participant "API (syncer)" as API
+queue "Redis / ARQ" as Q
+participant "Worker\nrun_command" as W
+participant "HandleOrderEventCommand" as Cmd
+participant "MessagingService\n(Facade)" as MS
+participant "TemplateMessageBuilder" as B
+database PostgreSQL as DB
+participant "ChatwootApi" as CW
+
+Main -> API : POST /sync (semnat HMAC)
+API ->> Q : publish(OrderCreatedEvent)
+Q ->> W : process_order_event
+W -> Cmd : execute(session)
+Cmd -> MS : send(item)
+MS -> DB : _claim(): INSERT ... ON CONFLICT\n(doar stari claimable)
+DB --> MS : TemplateDispatch (PENDING)
+MS -> B ** : TemplateMessageBuilder(template, item)
+MS -> B : body().header().button().build()
+B --> MS : TemplateMessage
+MS -> CW : create_message(template_params)
+CW --> MS : mesaj trimis
+MS -> DB : status = SENT
+W -> DB : commit
+@enduml

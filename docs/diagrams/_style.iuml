@@ -1,0 +1,14 @@
+skinparam dpi 150
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #333333
+skinparam ClassBorderColor #306998
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassHeaderBackgroundColor #E8F0F8
+skinparam NoteBackgroundColor #FFF8DC
+skinparam NoteBorderColor #C9A82C
+skinparam stereotypeCBackgroundColor #FFD43B
+skinparam stereotypeIBackgroundColor #4B8BBE
+skinparam TitleFontSize 16

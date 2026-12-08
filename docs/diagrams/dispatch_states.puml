@@ -1,0 +1,16 @@
+@startuml dispatch_states
+!include _style.iuml
+title Diagrama de stari - TemplateDispatch
+
+state etapa <<choice>>
+[*] --> etapa
+etapa --> PENDING : [etapa se trimite]\n/ _claim()
+etapa --> SKIPPED : [etapa nu se trimite]
+PENDING --> SENT : Chatwoot accepta mesajul
+PENDING --> FAILED : eroare 4xx
+SENT --> FAILED : verdict Meta [failed]\n/ after_verdict()
+FAILED --> SENT : wamid intarziat\n/ after_verdict()
+FAILED --> PENDING : resend() [claimable]
+SKIPPED --> [*]
+SENT --> [*]
+@enduml
